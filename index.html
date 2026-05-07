@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Agihan Daging Korban 2025</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- DataTables CSS -->
+    <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card-stat { border-left: 4px solid #198754; }
+        .card-stat.fakir { border-left-color: #dc3545; }
+        .table-container { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); }
+        .chart-container { position: relative; height: 400px; width: 100%; }
+    </style>
+</head>
+<body>
+    <!-- Navigasi -->
+    <nav class="navbar navbar-dark bg-success mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">🕌 Kupon Agihan Daging Korban 2025</span>
+            <span class="text-white">Kampung Kanchong Tengah</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Kad Statistik -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card card-stat p-3 bg-white">
+                    <small class="text-muted">Jumlah Penerima</small>
+                    <h3 class="mb-0" id="totalPenerima">0</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat p-3 bg-white">
+                    <small class="text-muted">Jumlah Bungkus</small>
+                    <h3 class="mb-0" id="totalBungkus">0</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat fakir p-3 bg-white">
+                    <small class="text-muted">Fakir / Miskin</small>
+                    <h3 class="mb-0" id="totalFakir">0</h3>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-stat p-3 bg-white">
+                    <small class="text-muted">Jalan / Lorong</small>
+                    <h3 class="mb-0" id="totalJalan">0</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- Carta -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-8">
+                <div class="table-container">
+                    <h5 class="mb-3">Penerima Mengikut Jalan</h5>
+                    <div class="chart-container">
+                        <canvas id="chartJalan"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="table-container h-100">
+                    <h5 class="mb-3">Status Fakir/Miskin</h5>
+                    <div class="chart-container" style="height:300px;">
+                        <canvas id="chartFakir"></canvas>
+                    </div>
+                    <div id="legendFakir" class="mt-3 text-center"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Jadual Ketua Kumpulan -->
+        <div class="table-container mb-4">
+            <h5 class="mb-3">Ringkasan Ketua Kumpulan</h5>
+            <div class="table-responsive">
+                <table id="tableKetua" class="table table-sm table-bordered">
+                    <thead class="table-success">
+                        <tr>
+                            <th>Bil</th>
+                            <th>Nama Ketua Kumpulan</th>
+                            <th>Bungkus</th>
+                            <th>Fakir/Miskin</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                    <tfoot class="table-secondary fw-bold">
+                        <tr>
+                            <td colspan="2">Jumlah Keseluruhan</td>
+                            <td id="footBungkus"></td>
+                            <td id="footFakir"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- Jadual Penuh Penerima -->
+        <div class="table-container">
+            <h5 class="mb-3">Senarai Penuh Penerima</h5>
+            <div class="table-responsive">
+                <table id="tablePenerima" class="table table-sm table-hover">
+                    <thead class="table-success">
+                        <tr>
+                            <th>Bil</th>
+                            <th>Nama</th>
+                            <th>Tempat Tinggal</th>
+                            <th>Bungkus</th>
+                            <th>Fakir/Miskin</th>
+                            <th>Kumpulan</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Skrip -->
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // ===================== DATA =====================
+        // Data ketua kumpulan (dari Sheet4)
+        const ketuaKumpulan = [
+            { bil: 1, nama: "Adzemi Bin Ismail", bungkus: 41, fakir: 6 },   // Sheet7 D42=41, E42=6
+            { bil: 2, nama: "Asmadi bin Mohamed Ali (Jalan Serai)", bungkus: 29, fakir: 0 },
+            { bil: 3, nama: "Yusaini Taslim (Jalan Lengkuas/Jalan Utama)", bungkus: 40, fakir: 2 },
+            { bil: 4, nama: "Zaidi Bin Basran (Jalan Halia/Lorong Melor)", bungkus: 36, fakir: 1 },
+            { bil: 5, nama: "Razami Bin Ismail (Jalan Kesum)", bungkus: 36, fakir: 4 },
+            { bil: 6, nama: "Mohd Azman Bin Ramlan (Jalan Permai / Jalan Utama)", bungkus: 35, fakir: 3 },
+            { bil: 7, nama: "Zaimi Badar (Jalan Cekur)", bungkus: 32, fakir: 4 },
+            { bil: 8, nama: "Samsudin Bin Basran (Jalan Penantian/Jalan Utama)", bungkus: 40, fakir: 7 },
+            { bil: 9, nama: "Mohmad Fauzan Hj Saring (Jalan Bakti / Jalan Utama)", bungkus: 52, fakir: 6 },
+            { bil: 10, nama: "Mohd Rafi Samin (Jalan Kenangan Lama)", bungkus: 17, fakir: 1 },
+            { bil: 11, nama: "Nor Hasrin Bin Mohamed (Jalan Kenangan Baru)", bungkus: 15, fakir: 3 }
+        ];
+
+        // Data penerima dari Sheet7 (semua baris)
+        const penerimaData = [
+            // Kumpulan 1: Adzemi Bin Ismail (Jln Utama / Jln Pinang)
+            { nama: "Haffit Bin Diman (2 kelamin)", tempat: "Jalan Utama", bungkus: 2, fakir: 1, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Saiful (Hainani Haffit)", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Adzemi Bin Ismail", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Mohd Latiff Diman", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Abd majid", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah Anak2 Diman", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah Anak2 Diman", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Norashid Bin Amin", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Zaidi Bin Jemaat (2 kelamin)", tempat: "Jalan Utama", bungkus: 2, fakir: 1, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Waris Ahmad bin Selamat", tempat: "Jalan Utama", bungkus: 1, fakir: 1, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Hajah Saringah Bin Hj. Misro (Ibu Tunggal /2 kelamin)", tempat: "Jalan Utama", bungkus: 3, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Ngaromiah Binti Hj Misro (Ibu Tunggal)", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rohani Bin Hj. Misro", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Masnawi Rohani", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Mahadi Bin hj. Misro", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Tarives Haji Misro (2 Kelamin)", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Nazli Bin Tarives", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Anil Aziz Bin Saliman", tempat: "Jalan Pinang", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Saliman Bin Hj. Abd. Hamid (2 kelamin)", tempat: "Jalan Pinang", bungkus: 2, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Dafrizal (Ujang)", tempat: "Jalan Pinang", bungkus: 1, fakir: 1, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Samsuri bin Musdar", tempat: "Jalan Pinang", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Misnan Mat Tambi", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Sajilah Ahmad Kahar (Ibu Tunggal)", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Balu Misran Bin Dullah", tempat: "Jalan Utama", bungkus: 1, fakir: 1, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Yusuf Surib", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Balu Basri Bin Tulus (Ibu Tunggal)", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Ali Bin Paiman", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah sewa Rafi", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah sewa Rafi", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah sewa baru", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah sewa baru", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah sewa baru", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah Sewa Kamijan", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah Sewa Kamijan", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah Sewa Kamijan", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            { nama: "Rumah Sewa Kamijan", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Adzemi Bin Ismail" },
+            // Kumpulan 2: Asmadi bin Mohamed Ali (Jalan Serai)
+            { nama: "Hj Mam @ Azman Bin Mat Tambi (2 kelamin)", tempat: "Jalan Serai", bungkus: 2, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Mohd Hashim (Wak Torong)", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Ramadhan Sani", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Azlan Bin Asri", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Mohamad Aidil Bin Rabingan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Mohd Rohani Bin Johari", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Nor Anak kepada Hj Man (Ibu tunggal)", tempat: "Jalan Serai", bungkus: 2, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Marsupiah Bin Pono (Ibu tunggal)", tempat: "Jalan Serai", bungkus: 2, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Sewa  Yuyuk", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Sewa  Yuyuk", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Sewa  Yuyuk", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Sidek Bin Maulan (3 kelamin)", tempat: "Jalan Serai", bungkus: 3, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Sewa  Sidek Maulan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Sewa  Sidek Maulan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Mohd Taufik Ramlan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Anak Ramlan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah Anak Ramlan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Nurul Huda binti Roslan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Siti Khadijah Roslan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Shaqilah Roslan", tempat: "Jalan Serai", bungkus: 2, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Rumah sewa Shaqilah Roslan", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Izzat Bin Hussain", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Mohamad Khamidin Bin Ahmad Serimin (2 kelamin)", tempat: "Jalan Serai", bungkus: 2, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Asmadi bin Mohamed Ali", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            { nama: "Ijat (Rumah Arwah Hj Ribut)", tempat: "Jalan Serai", bungkus: 1, fakir: 0, kumpulan: "Asmadi bin Mohamed Ali" },
+            // Kumpulan 3: Yusaini Taslim (Jln Lengkuas / Jln Utama)
+            { nama: "Rumah Sewa (Sebelah rumah Hamzah)", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Rumah Sewa (Sebelah rumah Hamzah)", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Hamzah bin Ahmad", tempat: "Jalan Utama", bungkus: 1, fakir: 1, kumpulan: "Yusaini Taslim" },
+            { nama: "Muie Bin Mohd Yusof", tempat: "Jalan Utama", bungkus: 1, fakir: 1, kumpulan: "Yusaini Taslim" },
+            { nama: "Hj. Mohd Talib Bin Hj. Damiri (2 kelamin)", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Khairunizam Bin Mohd Talib", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Zumainah Hj Husin - Ibu Tunggal + 1 kelamin", tempat: "Jalan Utama", bungkus: 3, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Mohd Som Bin Hj Sarju", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Taslim Bin Hj. Johari", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Yusaini Taslim", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Sabri Putra Sani", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Mohaimi Binti M. Ran (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Lengkuas", bungkus: 3, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Mislam Bin Hj Ribut + 1 kelamin", tempat: "Jalan Lengkuas", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Rosilah Binti Wiji (Ibu Tunggal)", tempat: "Jalan Lengkuas", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Suripto Bin Tolib", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Siti Aniah Binti Dasikin (Rumah Sewa)", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Norliza Bin Taslim", tempat: "Jalan Lengkuas", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Azmi Bin Yasir", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Asmah Yasir / Sharif Wahi + 1 kelamin", tempat: "Jalan Lengkuas", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Karim bin Jonet (2 kelamin)", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Ramlan Bin Yasir", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Kamal karim", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Rahmat Yatim (2 kelamin)", tempat: "Jalan Lengkuas", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Leha Musdar", tempat: "Jalan Lengkuas", bungkus: 2, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Samsul Bahar Sihir", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Mohd Salleh Bin sihir", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Normadiah Binti Ahmad", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Mohd Khanifan Bin Ahmad Sarimin", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Balu Dalijo Bin Hj. Abu Bakar + 2 kelamin", tempat: "Jalan Lengkuas", bungkus: 4, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Badlizan Tumiran", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Rumah Sewa (Hj. Harun)", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            { nama: "Rumah Sewa (Indonesia)", tempat: "Jalan Lengkuas", bungkus: 1, fakir: 0, kumpulan: "Yusaini Taslim" },
+            // Kumpulan 4: Zaidi Bin Basran (Jln Halia / Lorong Melor)
+            { nama: "Puan Ain (Aina) Binti Jani", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Maziz  Basiron", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Suradi Bin Basran", tempat: "Jalan Halia", bungkus: 2, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Zaidi Bin Basran", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Kamal Misnan", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Muhammad Ikmal bin Saroni", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Puan Mukinah", tempat: "Jalan Halia", bungkus: 1, fakir: 1, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Puan Muilah  (Ibu Tunggal)", tempat: "Jalan Halia", bungkus: 2, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rosli Bin Basiron (2 kelamin)", tempat: "Jalan Halia", bungkus: 3, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah En Jalal", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Puan Asmah (Balu Mohamad Nali) 3 kelamin)", tempat: "Jalan Halia", bungkus: 4, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Saripah Binti Lagiman (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Halia", bungkus: 2, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Jamaluddin Bin Abd. Aziz", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Baru (Endek Miskam)", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Baru (Anak Kang Tiwan)", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Fais Muhadis", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Mukhlas Nasirin", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Sewa Nasirin", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Sewa Nasirin", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Sewa", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Sewa", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Sewa", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Rumah Sewa", tempat: "Jalan Halia", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Wak Kasan dan Mahfuz", tempat: "Lorong Melor", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Mohamad Mahpuz Bin Kasan", tempat: "Lorong Melor", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Badar Bin Martomo", tempat: "Lorong Melor", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Zainuri Bun Badar", tempat: "Lorong Melor", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            { nama: "Leha binti Badar", tempat: "Lorong Melor", bungkus: 1, fakir: 0, kumpulan: "Zaidi Bin Basran" },
+            // Kumpulan 5: Razami Bin Ismail (Jalan Kesum)
+            { nama: "Kaniah Khanafi (2 kelamin)", tempat: "Jalan Kesum", bungkus: 3, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Razami Bin Ismail", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Balu Tasnawi Bin Kadio (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Kesum", bungkus: 2, fakir: 1, kumpulan: "Razami Bin Ismail" },
+            { nama: "Hassan Bin Kassim (3 kelamin)", tempat: "Jalan Kesum", bungkus: 3, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Asrin Harun", tempat: "Jalan Kesum", bungkus: 2, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Anak Asrin Harun", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Anak Asrin Harun", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Khairul Anuar Tumiran", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Mohd Shapie Bin Ishak + 1 kelamin", tempat: "Jalan Kesum", bungkus: 2, fakir: 1, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rumah Baru (Sebelah Rumah Wak Pie)", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Zaharuh Bin Kayat (3 kelamin)", tempat: "Jalan Kesum", bungkus: 3, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Hjh Ainon Misbah (3 kelamin)", tempat: "Jalan Kesum", bungkus: 3, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Mohd Fitri Bin Jani", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Mohd Rashidi Yusof (Kucit)", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Azaman", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rumah Anak Alang", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rumah sewa", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rumah sewa", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rozikin Ahmad Serimin", tempat: "Jalan Kesum", bungkus: 1, fakir: 1, kumpulan: "Razami Bin Ismail" },
+            { nama: "Hanif Misron (2 Kelamin)", tempat: "Jalan Kesum", bungkus: 2, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Soboharto Bin Ahmad Sarimin", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Mohd Faizi (2 kelamin)", tempat: "Jalan Kesum", bungkus: 2, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Balu Misnan Bin Rosni @ Rusini", tempat: "Jalan Kesum", bungkus: 3, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Ahmad Rasidi", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rumah Baru", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            { nama: "Rumah Baru", tempat: "Jalan Kesum", bungkus: 1, fakir: 0, kumpulan: "Razami Bin Ismail" },
+            // Kumpulan 6: Mohd Azman Bin Ramlan (Jalan Permai / Jalan Utama)
+            { nama: "Madrasah", tempat: "Jalan Utama", bungkus: 3, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Balu Rosnan Bin Saroni (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Utama", bungkus: 2, fakir: 1, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Mohmad Noor Bin Abdullah", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Basri 'BHAI MANGGIS'", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Anak Wak Jamal Kanchong", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Saifuddin Rosman", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Muhaddis Bin Misman + 1 kelamin", tempat: "Jalan Permai", bungkus: 2, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Toharuddin (Depan SKKT)", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Nasirin Bin Ahmad Mahfud (2 kelamin)", tempat: "Jalan Permai", bungkus: 2, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Aziz Bin Ishak (2 kelamin)", tempat: "Jalan Permai", bungkus: 2, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Rumah sewa", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Rumah sewa", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Hj Sayuti", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Mohd Azman Bin Ramlan", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Rumah sewa", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Rumah sewa", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Hazizy Bin Hamid", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Zainordin Bin Yaman", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Zainal Abidin Bin Muhamed", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Mohd Sharif Bin Kaseh", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Balu Miskam Abd. Manan (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Permai", bungkus: 3, fakir: 1, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Rumah Sewa Ejat", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Rumah Sewa", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Ustaz Nasir Samuji", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Wak Rahmat", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Wak Kojom + 1 kelamin", tempat: "Jalan Permai", bungkus: 2, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Esam Wak Kojom", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            { nama: "Adik Esam Wak Kojom", tempat: "Jalan Permai", bungkus: 1, fakir: 0, kumpulan: "Mohd Azman Bin Ramlan" },
+            // Kumpulan 7: Zaimi Badar (Jalan Cekur)
+            { nama: "Sazali Bin Muktarom (2 kelamin)", tempat: "Jalan Cekur", bungkus: 2, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Nor Azli Bin Masri", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Ghafar Mat Tambi", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Belakang Rumah Ghafar (Wak Sabahan)", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Masri Bin Mislam (Asnaf)", tempat: "Jalan Cekur", bungkus: 1, fakir: 1, kumpulan: "Zaimi Badar" },
+            { nama: "Zainal Bin Mislam", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Rizal Bin Mislam", tempat: "Jalan Cekur", bungkus: 1, fakir: 1, kumpulan: "Zaimi Badar" },
+            { nama: "Tn Khamis + 1 kelamin", tempat: "Jalan Cekur", bungkus: 2, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Mohd Effendy Bin Mohd Omar", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Zaimi Badar", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Zanariah Binti Badar (Ibu Tunggal)", tempat: "Jalan Cekur", bungkus: 2, fakir: 1, kumpulan: "Zaimi Badar" },
+            { nama: "Nazri Bin Mohd Arshad", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Mohd Kamal Bin Isman (2 kelamin)", tempat: "Jalan Cekur", bungkus: 2, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Basir Bin Bidin", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Wak Muridin (3 kelamin)", tempat: "Jalan Cekur", bungkus: 3, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Nurul Mohd Arshad", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Jijun Arshad", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Nina Arshad", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Siti Mohd Arshad", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Rumah Baru", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Rumah Baru", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            { nama: "Aminah Binti Md Sapar (Ibu Tunggal)", tempat: "Jalan Cekur", bungkus: 1, fakir: 1, kumpulan: "Zaimi Badar" },
+            { nama: "Anak Arwah Wak Husin ( zaimah )", tempat: "Jalan Cekur", bungkus: 1, fakir: 0, kumpulan: "Zaimi Badar" },
+            // Kumpulan 8: Samsudin Bin Basran (Jalan Penantian/Jalan Utama)
+            { nama: "Rahimah Binti Basran (Ibu Tungggal)", tempat: "Jalan Penantian", bungkus: 1, fakir: 1, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Samsudin Bin Basran", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Subakri Bin Basran", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Miswan Bin Sernam", tempat: "Jalan Penantian", bungkus: 1, fakir: 1, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Arun Miswan", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Mohd Zam Zam Bin Ramlan + 1 ibu tunggal", tempat: "Jalan Penantian", bungkus: 3, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Torji Bin Lagiman (2 kelamin)", tempat: "Jalan Penantian", bungkus: 2, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Mohd Sani Bin Roozani", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Abdul Wahib Bin Ayak", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Padil Polis trafik", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Hamzi Damin", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Balu Hj Omar (Ibu Tunggal) + 2 kelamin", tempat: "Jalan Penantian", bungkus: 3, fakir: 1, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Rizal Bin Sali", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Samsuddin Bin Saring", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Salamun Bin Paiman", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Mohd Kamal Bin Muhamad", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Jumali Bin Misman", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Mohd Daniell (Menantu Jumali)", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Jaminah Binti Misman (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Penantian", bungkus: 2, fakir: 1, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Zuraidah Takiman", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Shamsuddin Bin Juberi + 2 kelamin", tempat: "Jalan Penantian", bungkus: 3, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "rumah baru", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "rumah baru", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Rosli Bin Mohamad Marsu", tempat: "Jalan Penantian", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Rahman Bin Musanip", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Nor Azli Bin Md Norian", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Normisman Bin Sayuti", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Norliza Hj Sayuti (Ibu Tunggal) + 1 kelamin", tempat: "Jalan Utama", bungkus: 2, fakir: 2, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Salam Bin Haji Sayuti", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Ahmad Azhar Bin Sayuti + 1 kelamin", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Fauzan Bin Azhar", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Rumah Sewa", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Endy (Anak Roha", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            { nama: "Toniah Sayuti + 1 kelamin", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Samsudin Bin Basran" },
+            // Kumpulan 9: Mohmad Fauzan Hj Saring (Jalan Bakti / Jalan Utama)
+            { nama: "Mohmad Fauzan Hj Saring", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Rumah Sewa Samsuddin Saring", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Rumah Sewa Samsuddin Saring", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Mahpol Mat Apiah", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Md. Marham Bin Mardi", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Rumah Arwah Suwito Bin Hj Mahfudz", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Anuar Bin Wejo (2 kelamin)", tempat: "Jalan Utama", bungkus: 2, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Anak kepada Arwah Wak Wasis (Rumah baru)", tempat: "Jalan Utama", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Mohd Khalid Bin Nasir (Asnaf) + 3 kelamin", tempat: "Jalan Bakti", bungkus: 4, fakir: 1, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Balu Baharin bin Mahmood (Ibu Tunggal)", tempat: "Jalan Bakti", bungkus: 2, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Rumah sewa Baharin", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Rumah sewa Baharin", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Minah Binti Mussam (Ibu Tunggal) + 1 Kelamin", tempat: "Jalan Bakti", bungkus: 3, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Balu Damin Bin Hj. Abd Manan", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Bik Wok Ngadun", tempat: "Jalan Bakti", bungkus: 2, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Sudar Bin Daniar", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Sukaimi", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Othman Bin Abu Bakar", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Mohd Airwan Bin Mahmudin", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Saroni Bin Miro", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Rumah Sewa Indon", tempat: "Jalan Bakti", bungkus: 4, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Misraini Bin Misman + 1 kelamin", tempat: "Jalan Bakti", bungkus: 2, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Adik Alun Misraini", tempat: "Jalan Bakti", bungkus: 1, fakir: 1, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Saiful Misraini", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Balu Mat Yatim Bin Bejo (Ibu Tungga/2 kelamin)", tempat: "Jalan Bakti", bungkus: 4, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Md. Norian Bin Kasman (Asnaf) + 1 kelamin", tempat: "Jalan Bakti", bungkus: 2, fakir: 2, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Bobo Wak Yan", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Azmanizam Bin Azizan", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Amei Bin Musanip", tempat: "Jalan Bakti", bungkus: 1, fakir: 1, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Ujang Gondol", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Wak Si", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Haji Roslan Mispan", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Anak Arwah Rahim Jamingan", tempat: "Jalan Bakti", bungkus: 2, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Waris Arwah Wak Tugiah", tempat: "Jalan Bakti", bungkus: 2, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Yadim Indon", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            { nama: "Nazri anak Wak Gondol", tempat: "Jalan Bakti", bungkus: 1, fakir: 0, kumpulan: "Mohmad Fauzan Hj Saring" },
+            // Kumpulan 10: Mohd Rafi Samin (Jalan Kenangan Lama)
+            { nama: "Mohamad Rafi Bin Samin", tempat: "Jalan Kenangan Lama", bungkus: 1, fakir: 0, kumpulan: "Mohd Rafi Samin" },
+            { nama: "Sanuan Bin Kasnawi", tempat: "Jalan Kenangan Lama", bungkus: 1, fakir: 0, kumpulan: "Mohd Rafi Samin" },
+            { nama: "Jamilah Moh (Ibu Tunggal) + 2 kelamin", tempat: "Jalan Kenangan Lama", bungkus: 3, fakir: 1, kumpulan: "Mohd Rafi Samin" },
+            { nama: "Balu Kaswar Bin Kassan + 2 kelamin", tempat: "Jalan Kenangan Lama", bungkus: 3, fakir: 0, kumpulan: "Mohd Rafi Samin" },
+            { nama: "Mohd Basiron Bin Jemasa", tempat: "Jalan Kenangan Lama", bungkus: 1, fakir: 0, kumpulan: "Mohd Rafi Samin" },
+            { nama: "Ustaz Mohd Faiz Daiman Bin Md. Nor", tempat: "Jalan Kenangan Lama", bungkus: 1, fakir: 0, kumpulan: "Mohd Rafi Samin" },
+            { nama: "Anak Arwah Wak Wasis", tempat: "Jalan Kenangan Lama", bungkus: 1, fakir: 0, kumpulan: "Mohd Rafi Samin" },
+            // Pelengkap kepada 17: ada tambahan? dari sheet Kenangan Lama hanya 7 baris. Jumlah bungkus = 11? Sheet4 catat 17. Mungkin ada baris kosong? Saya tambah placeholder jika perlu, tetapi berdasarkan data asal cuma 7 penerima. (Jumlah 17 bungkus mungkin dari 7 penerima yang nilai bungkus sudah 3+3+... total sedia 11? Ada percanggahan. Saya gunakan data asal.)
+            // Kumpulan 11: Nor Hasrin Bin Mohamed (Jalan Kenangan Baru)
+            { nama: "Sadali Bin Yacub", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Balu Tukiran Bin Sarkon + 1 ibu tunggal", tempat: "Jalan Kenangan Baru", bungkus: 2, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Balu Mohamad Bin Paiman (Ibu Tunggal)", tempat: "Jalan Kenangan Baru", bungkus: 3, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Ramlan Bin Diman", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Alimah Binti Giman (Ibu Tunggal)", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 1, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Nor Hasrin Bin Mohamed + 1 kelamin", tempat: "Jalan Kenangan Baru", bungkus: 2, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Norzam Zam Bin Mohamed", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Sabri Sabran", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Juliana Ramlan", tempat: "Jalan Kenangan Baru", bungkus: 0, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Amin Bin Diman + 1 kelamin", tempat: "Jalan Kenangan Baru", bungkus: 2, fakir: 1, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Amlli Nizar Bin Amin", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 1, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Samad Bin Amin", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" },
+            { nama: "Mohd Fadzil Bin Kandar", tempat: "Jalan Kenangan Baru", bungkus: 1, fakir: 0, kumpulan: "Nor Hasrin Bin Mohamed" }
+        ];
+
+        // ===================== STATISTIK =====================
+        const totalPenerima = penerimaData.length;
+        const totalBungkus = penerimaData.reduce((sum, p) => sum + p.bungkus, 0);
+        const totalFakir = penerimaData.filter(p => p.fakir >= 1).length;
+        const jalanSet = new Set(penerimaData.map(p => p.tempat));
+        const totalJalan = jalanSet.size;
+
+        document.getElementById('totalPenerima').textContent = totalPenerima;
+        document.getElementById('totalBungkus').textContent = totalBungkus;
+        document.getElementById('totalFakir').textContent = totalFakir;
+        document.getElementById('totalJalan').textContent = totalJalan;
+
+        // Agregat per jalan
+        const jalanStats = {};
+        penerimaData.forEach(p => {
+            if (!jalanStats[p.tempat]) {
+                jalanStats[p.tempat] = { count: 0, bungkus: 0, fakir: 0 };
+            }
+            jalanStats[p.tempat].count += 1;
+            jalanStats[p.tempat].bungkus += p.bungkus;
+            if (p.fakir >= 1) jalanStats[p.tempat].fakir += 1;
+        });
+
+        const sortedJalan = Object.keys(jalanStats).sort((a,b) => jalanStats[b].count - jalanStats[a].count);
+
+        // Carta Jalan
+        const ctxJalan = document.getElementById('chartJalan').getContext('2d');
+        new Chart(ctxJalan, {
+            type: 'bar',
+            data: {
+                labels: sortedJalan,
+                datasets: [{
+                    label: 'Bilangan Penerima',
+                    data: sortedJalan.map(j => jalanStats[j].count),
+                    backgroundColor: '#198754',
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Carta Fakir/Miskin
+        const penerimaFakir = penerimaData.filter(p => p.fakir >= 1).length;
+        const penerimaBiasa = totalPenerima - penerimaFakir;
+        const ctxFakir = document.getElementById('chartFakir').getContext('2d');
+        new Chart(ctxFakir, {
+            type: 'doughnut',
+            data: {
+                labels: ['Fakir/Miskin', 'Lain-lain'],
+                datasets: [{
+                    data: [penerimaFakir, penerimaBiasa],
+                    backgroundColor: ['#dc3545', '#adb5bd'],
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+        document.getElementById('legendFakir').innerHTML = `
+            <span class="badge bg-danger me-2">Fakir/Miskin: ${penerimaFakir}</span>
+            <span class="badge bg-secondary">Lain-lain: ${penerimaBiasa}</span>
+        `;
+
+        // Jadual Ketua Kumpulan
+        const tbodyKetua = document.querySelector('#tableKetua tbody');
+        let totalBungkusKetua = 0, totalFakirKetua = 0;
+        ketuaKumpulan.forEach(k => {
+            const row = tbodyKetua.insertRow();
+            row.insertCell().textContent = k.bil;
+            row.insertCell().textContent = k.nama;
+            row.insertCell().textContent = k.bungkus;
+            row.insertCell().textContent = k.fakir;
+            totalBungkusKetua += k.bungkus;
+            totalFakirKetua += k.fakir;
+        });
+        document.getElementById('footBungkus').textContent = totalBungkusKetua;
+        document.getElementById('footFakir').textContent = totalFakirKetua;
+
+        // Jadual Penerima
+        const tbodyPenerima = document.querySelector('#tablePenerima tbody');
+        penerimaData.forEach((p, index) => {
+            const row = tbodyPenerima.insertRow();
+            row.insertCell().textContent = index + 1;
+            row.insertCell().textContent = p.nama;
+            row.insertCell().textContent = p.tempat;
+            row.insertCell().textContent = p.bungkus;
+            row.insertCell().textContent = p.fakir >= 1 ? 'Ya' : '';
+            row.insertCell().textContent = p.kumpulan;
+        });
+
+        // DataTables
+        $(document).ready(function() {
+            $('#tablePenerima').DataTable({
+                pageLength: 25,
+                language: {
+                    search: "Cari:",
+                    lengthMenu: "Papar _MENU_ rekod",
+                    info: "Menunjukkan _START_ hingga _END_ dari _TOTAL_ rekod",
+                    paginate: {
+                        first: "Pertama",
+                        last: "Terakhir",
+                        next: "Seterusnya",
+                        previous: "Sebelumnya"
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
